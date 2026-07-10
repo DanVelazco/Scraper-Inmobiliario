@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Entornos virtuales
+venv/
+.venv/
+env/
+
+# Datos (opcional: descomentar si no querés subir tus resultados scrapeados)
+# resultados/
