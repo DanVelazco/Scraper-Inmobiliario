@@ -1,88 +1,75 @@
-# Zonaprop Scraper — Proyecto de Portfolio
+# Zonaprop Scraper
 
-Scraper de listados de Zonaprop (alquiler/venta) que exporta a CSV.
-Pensado como parte de mi portfolio para freelance de extracción de datos.
+A Python scraper that collects rental and sale listings from Zonaprop (an Argentine real estate portal), exports them to CSV and analyzes them in a Jupyter notebook. Built as a portfolio project for freelance data extraction work.
 
-## Reglas legales que sigue
+## What you get
 
-- Sin login, sin evadir ningún tipo de bloqueo o CAPTCHA.
-- Respeta el límite de páginas del `robots.txt` de Zonaprop (máx. 5 páginas por búsqueda).
-- Rate limiting entre requests (3-6 seg aleatorio) para no sobrecargar el servidor.
-- User-Agent honesto, identifica un navegador real, no finge ser otro bot.
-- Solo extrae para uso propio / portfolio, no para reventa masiva.
+A CSV file with one row per listing:
 
-## Instalación
+| Column | Meaning |
+|---|---|
+| `aviso_id` | Listing ID assigned by Zonaprop |
+| `fecha_scraping` | Date the row was collected |
+| `operacion` | Rent (`alquiler`) or sale (`venta`) |
+| `precio`, `moneda` | Price and currency (ARS or USD) |
+| `ubicacion` | Neighborhood |
+| `m2_totales`, `ambientes`, `dormitorios`, `banos`, `cochera` | Total area (m²), rooms, bedrooms, bathrooms, parking spaces |
+| `url_publicacion` | Link to the listing |
+| `detalle_original` | Original feature text |
 
-**Windows (PowerShell o CMD):**
-```powershell
-cd zonaprop_scraper
-python -m pip install -r requirements.txt
-```
+The publication date is not included: it only appears on each listing's detail page, and fetching it would double the number of requests.
 
-**Linux/Mac:**
+## Responsible scraping
+
+- No login, and no bypassing of blocks or CAPTCHAs.
+- Stays within the page limit in Zonaprop's `robots.txt` (5 result pages per search).
+- Waits a random 3–6 seconds between requests to avoid overloading the server.
+- Sends standard browser headers (`User-Agent` and `Accept-Language`).
+- Data is collected for personal and portfolio use, not for bulk resale.
+
+## Installation
+
 ```bash
-cd zonaprop_scraper
-pip install -r requirements.txt --break-system-packages
+git clone https://github.com/DanVelazco/Scraper-Inmobiliario.git
+cd Scraper-Inmobiliario
+python -m venv venv
 ```
-(en un entorno virtual, sin el flag `--break-system-packages`)
 
-## Uso
+Activate the virtual environment (`venv\Scripts\activate` on Windows, `source venv/bin/activate` on Linux/macOS) and install the dependencies:
 
-1. Editá `config.py`: elegí zona, tipo de propiedad y operación (alquiler/venta).
-2. Ejecuta `scraper.py`
-3. El resultado queda en `resultados/zonaprop_listados.csv` (se abre directo con Excel o similares).
-
-## Estado de los selectores
-
-Confirmado: el contenido de Zonaprop viene en HTML estático (no requiere
-Playwright). Los selectores en `parsear_listado` ya están validados con
-el sitio real (julio 2026), usando atributos `data-qa` en vez de clases CSS
-porque son más estables ante rediseños.
-
-**fecha**: no aparece en la página de listado, solo en el detalle de cada aviso.
-Por eso no está en la salida, para agregarla hay que hacer el doble de request, seria mas lento.
-
-Si en el futuro Zonaprop cambia su HTML y el scraper deja de encontrar
-resultados, usa F12 → click derecho sobre el dato → Inspeccionar y actualizá los selectores en `parsear_listado`.
-
-## Historial acumulado
-
-Cada vez que corra `python scraper.py`, el resultado se suma al CSV
-existente (no sobrescribe), con una columna `fecha_scraping` marcando
-cuándo se extrajo cada fila, y `aviso_id` (el ID único que Zonaprop asigna
-por publicacion) para poder trackear el mismo aviso a través del tiempo 
-sin confundirlo con otro. Programando esto con cron para que corra periódicamente
-(ej. una vez por día), se arma con el tiempo una serie temporal real de precios
-por aviso puede servir como base de un servicio de monitoreo, no solo una extracción
-puntual.
-
-la forma de evitar duplicados es por `(aviso_id, fecha_scraping)`: si el mismo aviso
-sigue publicado varios días, aparece una fila por día (eso es lo que
-querés, para ver su evolución de precio). Si se corre el script dos veces
-el mismo día por error, no se duplica esa fila.
-
-## Limitación real: qué "tajada" del mercado ves
-
-El `robots.txt` de Zonaprop permite crawlear resultados hasta la página 5,
-y bloquea casi todos los órdenes de clasificación custom, excepto ordenar por precio ascendente. 
-
-Esto es una limitación real del enfoque de scraping público, no un bug.
-
-## Análisis de los datos (analisis.ipynb)
-
-Además del scraper, incluyo un notebook (`analisis.ipynb`) que
-toma el CSV y arma un análisis exploratorio: distribución de precios,
-precio promedio por m² por barrio, y comparación de precios según
-cantidad de ambientes. 
-
-Para abrirlo:
 ```bash
-jupyter notebook analisis.ipynb
+pip install -r requirements.txt
 ```
-(en Windows, si no reconoce `jupyter` como comando: `python -m notebook`)
 
-## Próximos pasos ?
+## Usage
 
-- Migrar a Playwright si hace falta (por JS).
-- Programar con cron para correr periodicamente y trackear cambios de precio.
-- Adaptar `construir_url` para otras zonas/portales.
+1. Edit `config.py` to choose the property type, operation (rent or sale) and area.
+2. Run `python scraper.py`.
+3. Find the results in `resultados/zonaprop_listados.csv`, which opens directly in Excel.
+
+## Price history
+
+Each run appends to the existing CSV instead of overwriting it. Rows are deduplicated by `(aviso_id, fecha_scraping)`, so running the script twice on the same day does not duplicate data, while a listing that stays online for several days gets one row per day. Running it on a schedule (for example, a daily cron job) builds a price time series per listing.
+
+## Data analysis
+
+`analisis.ipynb` (comments in Spanish) explores the CSV: price distribution, price per m² by neighborhood, and price by number of rooms.
+
+```bash
+python -m notebook analisis.ipynb
+```
+
+## Limitations
+
+- Zonaprop's `robots.txt` limits crawling to page 5 and blocks most custom sort orders (ascending price is the exception), so each search covers only a slice of the market.
+- The selectors rely on `data-qa` attributes, checked against the live site in July 2026. If the site changes its HTML, update `parsear_listado` in `scraper.py`.
+
+## Possible next steps
+
+- Move to Playwright if the site starts requiring JavaScript.
+- Schedule periodic runs to track price changes.
+- Adapt `construir_url` to other areas or portals.
+
+---
+
+*This README was translated into English and edited with the help of AI.*
