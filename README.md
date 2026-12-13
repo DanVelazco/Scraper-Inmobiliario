@@ -84,4 +84,4 @@ python -m notebook analisis.ipynb
 
 ---
 
-*This README was translated into English and edited with the help of AI.*
+*This README was originally written in Spanish, it was translated using AI.*
