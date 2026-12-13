@@ -19,6 +19,18 @@ A CSV file with one row per listing:
 
 The publication date is not included: it only appears on each listing's detail page, and fetching it would double the number of requests.
 
+## Sample results
+
+Charts from the analysis of Palermo apartment listings collected in July and December 2026.
+
+![Average rent per square meter by area](images/rent-per-m2.png)
+
+![Average sale price per square meter by area](images/sale-per-m2.png)
+
+![Sale price by number of rooms](images/sale-by-rooms.png)
+
+The full analysis is in [analisis.ipynb](analisis.ipynb).
+
 ## Responsible scraping
 
 - No login, and no bypassing of blocks or CAPTCHAs.
