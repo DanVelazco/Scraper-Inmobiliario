@@ -1,20 +1,7 @@
-"""
-Scraper de listados de Zonaprop (portfolio project).
-
-Selectores CSS confirmados manualmente inspeccionando el HTML real de
-Zonaprop (contenido estático, no requiere JS/Playwright). Si en el futuro
-se rediseña el sitio y el scraper deja de encontrar tarjetas, repetir
-el proceso: inspeccionar un aviso con el navegador (F12) y actualizar los
-atributos data-qa / clases en parsear_listado.
-
-nota: se puede automatizar con cron
-"""
-
 import time
 import random
 import re
 from datetime import datetime
-from pathlib import Path
 
 import requests
 from bs4 import BeautifulSoup
@@ -33,7 +20,6 @@ BASE_URL = "https://www.zonaprop.com.ar"
 
 
 def construir_url(tipo_propiedad: str, operacion: str, zona: str, pagina: int) -> str:
-    """Arma URL de busqueda"""
     slug = f"{tipo_propiedad}-{operacion}-{zona}"
     if pagina == 1:
         return f"{BASE_URL}/{slug}.html"
@@ -41,15 +27,14 @@ def construir_url(tipo_propiedad: str, operacion: str, zona: str, pagina: int) -
 
 
 def pedir_pagina(url: str) -> str | None:
-    """request"""
     try:
         resp = requests.get(url, headers=HEADERS, timeout=15)
         if resp.status_code == 200:
             return resp.text
-        print(f"  [!] Status {resp.status_code} en {url}")
+        print(f"  [!] Status {resp.status_code} at {url}")
         return None
     except requests.RequestException as e:
-        print(f"  [!] Error de conexión en {url}: {e}")
+        print(f"  [!] Connection error at {url}: {e}")
         return None
 
 
@@ -60,9 +45,8 @@ def parsear_listado(html: str, operacion: str) -> list[dict]:
     tarjetas = soup.select("div[data-posting-type='PROPERTY'][data-id]")
 
     if not tarjetas:
-        print("[!] No se encontraron avisos. "
-            "Puede ser que el HTML venga vacío o que "
-            "cambiaron los nombres de clase, revisar con F12 y corregir.")
+        print("[!] No listings found. The HTML may be empty or the "
+              "selectors changed: inspect the page with F12.")
         return avisos
 
     for tarjeta in tarjetas:
@@ -145,13 +129,12 @@ def extraer_caracteristicas(texto: str | None) -> dict:
 
 
 def scrapear_busqueda(busqueda: dict) -> list[dict]:
-    
     resultados = []
     for pagina in range(1, MAX_PAGINAS + 1):
         url = construir_url(
             busqueda["tipo_propiedad"], busqueda["operacion"], busqueda["zona"], pagina
         )
-        print(f"Scrapeando: {url}")
+        print(f"Scraping: {url}")
         html = pedir_pagina(url)
 
         if html is None:
@@ -159,11 +142,11 @@ def scrapear_busqueda(busqueda: dict) -> list[dict]:
 
         avisos = parsear_listado(html, busqueda["operacion"])
         if not avisos:
-            print(f"  Sin resultados en pagina {pagina}, fin de la busqueda.")
+            print(f"  No results on page {pagina}, search finished.")
             break
 
         resultados.extend(avisos)
-        print(f"  {len(avisos)} avisos encontrados.")
+        print(f"  {len(avisos)} listings found.")
 
         espera = random.uniform(ESPERA_MIN_SEGUNDOS, ESPERA_MAX_SEGUNDOS)
         time.sleep(espera)
@@ -175,39 +158,34 @@ def main():
     todos_los_resultados = []
 
     for busqueda in BUSQUEDAS:
-        print(f"\n=== Búsqueda: {busqueda} ===")
+        print(f"\n=== Search: {busqueda} ===")
         resultados = scrapear_busqueda(busqueda)
         todos_los_resultados.extend(resultados)
 
     if not todos_los_resultados:
-        print("\nNo se extrajo ningún dato. Revisa los selectores CSS (comparar "
-              "en parsear_listado) o si el sitio requiere Playwright (JS).")
+        print("\nNo data extracted. Check the selectors in parsear_listado.")
         return
 
     df_nuevo = pd.DataFrame(todos_los_resultados)
 
-    Path("resultados").mkdir(exist_ok=True)
-    archivo = Path(ARCHIVO_SALIDA)
+    ARCHIVO_SALIDA.parent.mkdir(exist_ok=True)
+    archivo = ARCHIVO_SALIDA
 
     if archivo.exists():
-        df_historico = pd.read_csv(archivo)
+        df_historico = pd.read_csv(archivo, dtype={"aviso_id": str})
         df_final = pd.concat([df_historico, df_nuevo], ignore_index=True)
     else:
         df_final = df_nuevo
 
-    # Un mismo aviso puede seguir publicado varios días, eso podria
-    # servir para trackear su historial de precio. Lo que NO queremos es
-    # duplicar la misma fila si el script se corre dos veces el mismo día
-    # por error, deduplicamos por (aviso_id, fecha_scraping), no solo por aviso_id.
     antes = len(df_final)
     df_final = df_final.drop_duplicates(subset=["aviso_id", "fecha_scraping"], keep="last")
     duplicados_removidos = antes - len(df_final)
     if duplicados_removidos > 0:
-        print(f"  ({duplicados_removidos} filas duplicadas del mismo día removidas)")
+        print(f"  ({duplicados_removidos} duplicate rows from the same day removed)")
 
     df_final.to_csv(archivo, index=False, encoding="utf-8-sig")
-    print(f"\n✅ Listo. {len(df_nuevo)} avisos nuevos agregados "
-          f"({len(df_final)} en total en el historial) -> {ARCHIVO_SALIDA}")
+    print(f"\n✅ Done. {len(df_nuevo)} listings scraped "
+          f"({len(df_final)} rows in history) -> {archivo}")
 
 
 if __name__ == "__main__":

@@ -53,7 +53,7 @@ Each run appends to the existing CSV instead of overwriting it. Rows are dedupli
 
 ## Data analysis
 
-`analisis.ipynb` (comments in Spanish) explores the CSV: price distribution, price per m² by neighborhood, and price by number of rooms.
+`analisis.ipynb` explores the CSV, with charts you can view directly on GitHub: price distribution, price per m² by neighborhood, and price by number of rooms.
 
 ```bash
 python -m notebook analisis.ipynb
